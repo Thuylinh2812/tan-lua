@@ -34,9 +34,23 @@ class Air {
   }
   tick(rdt) { this.k = damp(this.k, this.to, 1.1, rdt); const on = this.k > .01; this.m.visible = on; if (!on) return; this.u.uA.value = Math.min(1, this.k * 1.2); this.g.instanceCount = Math.ceil(this.n * Math.min(1, this.k * 1.1) * [.35, .6, 1, 1.0][G.gfx.quality]); }
 }
+const SKY_VS = 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }';
+const SKY_FS = `uniform vec3 uTop, uFog, uSunW, uSunC; uniform float uNight; varying vec3 vDir;
+void main(){
+  vec3 d = normalize(vDir); float h = clamp(d.y, 0., 1.);
+  vec3 c = mix(uFog, uTop, pow(h, .52));
+  float sd = max(0., dot(d, normalize(uSunW)));
+  c += uSunC * (pow(sd, 9.) * mix(.28, .12, uNight) + smoothstep(.996, .9992, sd) * mix(1.4, .65, uNight)) * smoothstep(-.02, .14, d.y);
+  gl_FragColor = vec4(c, 1.);
+}`;
 const sky = G.register({
   id: 'sky', air: {}, biome: 'forest', push: 0, aurora: 0, auK: 0,
-  init() { for (const k in AIR) this.air[k] = new Air(k); G.gfx.scene.background = null; },
+  init() {
+    for (const k in AIR) this.air[k] = new Air(k); G.gfx.scene.background = null;
+    this.domeU = { uTop: { value: new THREE.Color(0x5278b8) }, uFog: U.uFogCol, uSunW: U.uSunW, uSunC: { value: new THREE.Color(1, .95, .85) }, uNight: U.uNight };
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(180, 14, 10), new THREE.ShaderMaterial({ vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: this.domeU, side: THREE.BackSide, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, fog: false }));
+    this.dome.frustumCulled = false; this.dome.renderOrder = 1; G.gfx.scene.add(this.dome);
+  },
   levelIn() { this.jump = true; },
   sample(h) { let i = 0; while (i < K.length - 2 && K[i + 1].h <= h) i++; const a = K[i], b = K[i + 1], t = clamp((h - a.h) / (b.h - a.h)); S.sun.lerpColors(a.sun, b.sun, t); S.sky.lerpColors(a.sky, b.sky, t); S.gnd.lerpColors(a.gnd, b.gnd, t); S.fog.lerpColors(a.fog, b.fog, t); S.si = a.si + (b.si - a.si) * t; S.ai = a.ai + (b.ai - a.ai) * t; S.ex = a.ex + (b.ex - a.ex) * t; return S; },
   frame(rdt) {
@@ -52,8 +66,11 @@ const sky = G.register({
     U.uSunC.value.copy(L.sun.color).multiplyScalar(L.sun.intensity * .33); U.uRim.value.copy(L.hemi.color).multiplyScalar(.30 + .22 * night + this.auK * .25); U.uNight.value = night; if (W?.water) W.water.sky.value.copy(L.hemi.color).multiplyScalar(.75 * L.hemi.intensity * .6);
     L.sunF = W?.dark || W?.indoor ? 0 : day * (.55 + .45 * vis); L.ambient = W?.indoor || W?.dark ? .06 : clamp(.10 + day * 1.1);
     // sương
-    bc.set(b.fog.col); if (!W?.indoor && W?.kind !== 'abyss') S.fog.lerp(bc, .55 * day); if (title) S.fog.set(0x1a2438); U.uFogCol.value.lerp(S.fog, k); const zHi = Math.max(0, (G.settings?.zoomLv ?? 3) - 3), F = U.uFogP.value, dens = (W?.indoor ? .034 : b.fog.dens * 1.35 * (wx?.fogK ?? 1)) * (1 + night * .35) * (1 - zHi * .08); F.x += (dens - F.x) * k; F.z += ((W?.indoor ? 9 : 13 + zHi * 3.5) - F.z) * k; F.y = .55; F.w = f.y - .4; const fh = W?.indoor ? .10 : clamp(({ swamp: .55, grave: .5, forest: .10, autumn: .16 }[id] ?? .04) * (.55 + night * .6) + ((wx?.fogK ?? 1) - 1) * .22 + smooth(4.5, 6, h) * (1 - smooth(6.5, 8.5, h)) * .18, 0, .8); U.uFogH.value += (fh - U.uFogH.value) * k; U.uCloud.value += (((W?.indoor || title ? 0 : day * .34 * vis)) - U.uCloud.value) * k;
+    bc.set(b.fog.col); if (!W?.indoor && W?.kind !== 'abyss') S.fog.lerp(bc, .55 * day); if (title) S.fog.set(0x1a2438); U.uFogCol.value.lerp(S.fog, k);
+    const cm = G.cam?.mode, lowCam = cm === 'first' ? 6 : cm === 'third' ? 4 : cm === 'angle' ? 2 : 0;
+    const zHi = Math.max(0, (G.settings?.zoomLv ?? 3) - 3), F = U.uFogP.value, dens = (W?.indoor ? .034 : b.fog.dens * 1.35 * (wx?.fogK ?? 1)) * (1 + night * .35) * (1 - zHi * .08) * (lowCam >= 4 ? .86 : 1); F.x += (dens - F.x) * k; F.z += ((W?.indoor ? 9 : 13 + zHi * 3.5 + lowCam) - F.z) * k; F.y = .55; F.w = f.y - .4; const fh = W?.indoor ? .10 : clamp(({ swamp: .55, grave: .5, forest: .10, autumn: .16 }[id] ?? .04) * (.55 + night * .6) + ((wx?.fogK ?? 1) - 1) * .22 + smooth(4.5, 6, h) * (1 - smooth(6.5, 8.5, h)) * .18, 0, .8); U.uFogH.value += (fh - U.uFogH.value) * k; U.uCloud.value += (((W?.indoor || title ? 0 : day * .34 * vis)) - U.uCloud.value) * k;
     G.gfx.renderer.setClearColor(U.uFogCol.value, 1);
+    if (this.dome) { this.dome.visible = !W?.indoor; if (this.dome.visible) { this.dome.position.copy(G.gfx.camera.position); this.domeU.uTop.value.copy(L.hemi.color).multiplyScalar(title ? .55 : W?.kind === 'abyss' ? .55 : .42 + day * .52); this.domeU.uSunC.value.copy(L.sun.color); } }
     // chỉnh màu
     const t = TONE[id], in_ = W?.indoor; g.exposure += ((s.ex * (in_ ? 1.12 : 1) * (1 + (G.stats?.get('nightsight') ? night * .5 + (in_ ? .35 : 0) : 0))) - g.exposure) * k; g.sat += (((t && !in_ ? t[1] : 1.05) - blood * .05 - (1 - vis) * .10) - g.sat) * k; const q = t && !in_ ? t[0] : [1, 1, 1]; g.gain.r += (q[0] - g.gain.r) * k; g.gain.g += (q[1] - g.gain.g) * k; g.gain.b += (q[2] - g.gain.b) * k; t1.setRGB(.006 + night * .004 + blood * .03, .008 + night * .006, .014 + night * .012); g.lift.lerp(t1, k); g.vig += ((.30 + night * .16 + (in_ ? .12 : 0)) - g.vig) * k; g.haze += (((id === 'ash' || id === 'dunes') && !in_ ? day * .8 + (id === 'ash' ? .4 : 0) : 0) - g.haze) * k; g.bloom += ((.10 + night * .05 + (in_ ? .04 : 0)) - g.bloom) * k;
     // hạt không khí

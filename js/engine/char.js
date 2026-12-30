@@ -98,8 +98,8 @@ export class CharView {
   tint(c, k = .7) { if (c == null || k <= 0) { if (this.personal) { this.u.uTintC.value.w = 0; this.release(); } return; } this.own(); col.set(c); this.u.uTintC.value.set(col.r, col.g, col.b, k); }
   look(l) { const v = G.mat.LOOKS[l] ?? 0; if (!v) { if (this.personal) { this.u.uLook.value = 0; this.release(); } return; } this.own(); this.u.uLook.value = v; }
   glow(c, k = 0) { if (c == null || k <= 0) { if (this.personal) { this.u.uEmit.value.w = 0; this.release(); } return; } this.own(); col.set(c); this.u.uEmit.value.set(col.r, col.g, col.b, k); }
-  dissolve(k) { if (k <= 0) { for (const s in this.slots) this.slots[s].g.visible = true; if (this.personal) { this.u.uDissolve.value = 0; this.release(); } return; } this.own(); this.u.uDissolve.value = k; for (const s in this.slots) this.slots[s].g.visible = k < .4; }
-  fade(k) { this.root.visible = k > .02; if (k >= 1) { if (this.personal) { this.u.uDissolve.value = 0; this.release(); } return; } this.own(); this.u.uDissolve.value = 1 - k; }
+  dissolve(k) { if (k <= 0) { for (const s in this.slots) this.slots[s].g.visible = true; if (this.personal) { this.u.uDissolve.value = 0; this.release(); } return; } this.own(); if (!('DISSOLVE' in this.mat.defines)) { this.mat.defines.DISSOLVE = ''; this.mat.needsUpdate = true; } this.u.uDissolve.value = k; for (const s in this.slots) this.slots[s].g.visible = k < .4; }
+  fade(k) { this.root.visible = k > .02; if (k >= 1) { if (this.personal) { this.u.uDissolve.value = 0; this.release(); } return; } this.own(); if (!('DISSOLVE' in this.mat.defines)) { this.mat.defines.DISSOLVE = ''; this.mat.needsUpdate = true; } this.u.uDissolve.value = 1 - k; }
   squash(k = .3) { this.sqv -= k * 9; }
   ghost(v) { for (const k in this.meshes) this.meshes[k].castShadow = !v && this.shadowOk; }
   /** Vị trí thế giới của một điểm gắn. */

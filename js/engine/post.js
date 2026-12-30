@@ -27,8 +27,11 @@ void main(){
   vec3 g = texture2D(tB, u).rgb * uV.y; c = mix(c, g, uG.w) + max(g - .7, 0.) * uG.w * 3.2;
   c *= uG.x * uGain; c = gt(c); float l = dot(c, vec3(.2126, .7152, .0722)); { float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), st = (hi - lo) / max(hi, .02); c = mix(vec3(l), c, uG.y * (1. - .22 * smoothstep(.55, 1., st))); } c = mix(c, (c - .5) * uG.z + .5, smoothstep(.02, .20, l)); c += uLift * (1. - smoothstep(0., .55, l));
   vec2 q = (v - .5) * vec2(mix(1., uAsp, .35), 1.); float vg = dot(q, q); c *= 1. - uV.x * smoothstep(.10, .62, vg);
-  float n1 = texture2D(tN, v * 1.3 + vec2(uT * .02, -uT * .03)).r; if (uDark > .002) { float e = smoothstep(.55 - uDark * .75, 1.05 - uDark * .62, length(q) * 1.35 + (n1 - .5) * .55); c = mix(c, vec3(.010, .006, .022), e * min(1., uDark * 1.6)); }
-  if (uHurt > .002) { float e = smoothstep(.22, .72, length(q) + (n1 - .5) * .16); c = mix(c, vec3(.55, .03, .02), e * uHurt * .75); }
+  if (uDark > .002 || uHurt > .002) {
+    float n1 = texture2D(tN, v * 1.3 + vec2(uT * .02, -uT * .03)).r;
+    if (uDark > .002) { float e = smoothstep(.55 - uDark * .75, 1.05 - uDark * .62, length(q) * 1.35 + (n1 - .5) * .55); c = mix(c, vec3(.010, .006, .022), e * min(1., uDark * 1.6)); }
+    if (uHurt > .002) { float e = smoothstep(.22, .72, length(q) + (n1 - .5) * .16); c = mix(c, vec3(.55, .03, .02), e * uHurt * .75); }
+  }
   c = mix(c, uFl.rgb, uFl.a); c = pow(max(c, 0.), vec3(1. / 2.2)); c *= uFade; c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.; gl_FragColor = vec4(c, 1.);
 }`;
 export class Post {

@@ -6,7 +6,7 @@ const SKIP_KEY = 'tanlua_upd_skip';
 const CACHE_TTL = 15 * 60 * 1000; // 15 phút
 const TIMEOUT_MS = 3500;
 const FALLBACK_APK = location.hostname.endsWith('.github.io')
-  ? `https://github.com/${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}/releases/download/apk/tan-lua.apk`
+  ? `https://github.com/${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}/releases/download/apk/tan-lua-3d.apk`
   : null;
 
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -16,7 +16,7 @@ const parse = (raw) => {
   if (!raw || typeof raw !== 'object') return null;
   const code = Number(raw.versionCode);
   if (!Number.isFinite(code) || code <= 0) return null;
-  const name = typeof raw.versionName === 'string' && raw.versionName.trim() ? raw.versionName.trim() : `1.0.${code}`;
+  const name = typeof raw.versionName === 'string' && raw.versionName.trim() ? raw.versionName.trim() : `2.0.${code}`;
   const url = typeof raw.apkUrl === 'string' && /^https?:\/\//i.test(raw.apkUrl) ? raw.apkUrl : FALLBACK_APK;
   if (!url) return null;
   const notes = Array.isArray(raw.notes) ? raw.notes.filter((x) => typeof x === 'string' && x.trim()).slice(0, 8) : [];

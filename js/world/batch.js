@@ -6,8 +6,9 @@ const CELL = 8, M4 = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE
 /** Khung chữ nhật mặt đất mà máy quay đang nhìn thấy (tính một lần mỗi khung hình). */
 const rect = { x0: 0, z0: 0, x1: 0, z1: 0, f: -1 };
 export function viewRect() {
-  if (rect.f === G.real) return rect; rect.f = G.real; const c = G.gfx.camera, o = c.position, y = G.cam.focus.y - 1; rect.x0 = rect.z0 = 1e9; rect.x1 = rect.z1 = -1e9;
-  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { v.set(a, b, .5).unproject(c).sub(o); const l = v.length(); v.multiplyScalar(1 / l); const t = v.y < -.06 ? Math.min(82, (o.y - y) / -v.y) : 82, x = o.x + v.x * t, z = o.z + v.z * t; rect.x0 = Math.min(rect.x0, x); rect.x1 = Math.max(rect.x1, x); rect.z0 = Math.min(rect.z0, z); rect.z1 = Math.max(rect.z1, z); }
+  if (rect.f === G.real) return rect; rect.f = G.real; const c = G.gfx.camera, o = c.position, f = G.cam.focus, y = f.y - 1, maxT = (G.gfx?.quality ?? 1) <= 1 ? 50 : 66;
+  rect.x0 = f.x - 18; rect.x1 = f.x + 18; rect.z0 = f.z - 18; rect.z1 = f.z + 18;
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { v.set(a, b, .5).unproject(c).sub(o); const l = v.length(); v.multiplyScalar(1 / l); const t = v.y < -.06 ? Math.min(maxT, (o.y - y) / -v.y) : maxT, x = o.x + v.x * t, z = o.z + v.z * t; rect.x0 = Math.min(rect.x0, x); rect.x1 = Math.max(rect.x1, x); rect.z0 = Math.min(rect.z0, z); rect.z1 = Math.max(rect.z1, z); }
   return rect;
 }
 class Model {

@@ -29,8 +29,8 @@ jobs:
         if: steps.sec.outputs.ok != 'true'
         uses: actions/cache/restore@v4
         with:
-          path: android/build/tanlua.keystore
-          key: tanlua-keystore-v1
+          path: android/build/tanlua-3d.keystore
+          key: tanlua-3d-keystore-v1
           fail-on-cache-miss: true
       - name: Khoá ký vẫn còn
         if: steps.sec.outputs.ok != 'true'

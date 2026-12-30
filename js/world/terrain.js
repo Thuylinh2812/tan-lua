@@ -9,12 +9,23 @@ const CH = 32, hex = (v) => [v >> 16 & 255, v >> 8 & 255, v & 255];
 const TPARS = 'uniform sampler2D tCol, tMix, tCliff, tPath; uniform vec4 uMap; varying vec3 vWPos;\n';
 const FRAG = /* glsl */`
 vec2 uv = (vWPos.xz - uMap.xy + .5) * uMap.z; vec3 bc = texture2D(tCol, uv).rgb; vec4 mx = texture2D(tMix, uv);
-vec3 nA = texture2D(tNoise, vWPos.xz * .019).rgb, nB = texture2D(tNoise, vWPos.zx * .087 + .31).rgb, nC = texture2D(tNoise, vWPos.xz * .41).rgb;
-vec3 gN = normalize(cross(dFdy(vWPos), dFdx(vWPos))); gN *= sign(gN.y); vec3 wN0 = inverseTransformDirection(normal, viewMatrix);
+vec3 nA = texture2D(tNoise, vWPos.xz * .019).rgb, nB = texture2D(tNoise, vWPos.zx * .087 + .31).rgb;
+#ifdef LITE_SHADER
+vec3 nC = nB.gbr;
+#else
+vec3 nC = texture2D(tNoise, vWPos.xz * .41).rgb;
+#endif
+vec3 wN0 = inverseTransformDirection(normal, viewMatrix);
 bc *= .91 + .17 * smoothstep(.40, .60, nA.g * .55 + nB.r * .45); bc *= .94 + .12 * smoothstep(.35, .65, nC.g);
 float speck = smoothstep(.70, .80, nC.b) * .5 + smoothstep(.62, .74, nB.b) * .5; bc *= 1. + speck * .07;
 float dirt = smoothstep(.34, .58, mx.r + (nB.g - .5) * .42 + (nC.g - .5) * .16); vec3 pc = texture2D(tPath, uv).rgb * (.90 + .20 * nC.r); pc *= 1. - smoothstep(.66, .78, nC.b) * .13; bc = mix(bc, pc, dirt * .94);
-float sl = 1. - wN0.y; float cl = smoothstep(.20, .34, sl + (nB.r - .5) * .16); vec3 cc = texture2D(tCliff, uv).rgb; float st = texture2D(tNoise, vec2(vWPos.x * .03 + vWPos.z * .03, vWPos.y * .16)).g; cc *= .72 + .55 * smoothstep(.35, .65, st) + .10 * (nC.r - .5); bc = mix(bc, cc, cl);
+float sl = 1. - wN0.y; float cl = smoothstep(.20, .34, sl + (nB.r - .5) * .16); vec3 cc = texture2D(tCliff, uv).rgb;
+#ifdef LITE_SHADER
+float st = nA.b;
+#else
+float st = texture2D(tNoise, vec2(vWPos.x * .03 + vWPos.z * .03, vWPos.y * .16)).g;
+#endif
+cc *= .72 + .55 * smoothstep(.35, .65, st) + .10 * (nC.r - .5); bc = mix(bc, cc, cl);
 float shore = 1. - smoothstep(-.05, .42, vWPos.y + (nB.g - .5) * .30); bc *= 1. - shore * .30; bc = mix(bc, bc * vec3(.55, .74, .80), clamp(-vWPos.y * .55, 0., .8));
 bc = mix(bc, vec3(.022, .018, .016) + nC.g * .02, mx.a * .85);
 diffuseColor.rgb = bc; float aoK = mx.g;
@@ -29,6 +40,7 @@ export class Terrain {
   constructor(level) {
     this.level = level; const { n } = level; this.noise = new Noise(77); this.build(); const map = new THREE.Vector4(level.x0, level.z0, 1 / n, level.size); this.u = { tCol: { value: this.tCol }, tMix: { value: this.tMix }, tCliff: { value: this.tCliff }, tPath: { value: this.tPath }, uMap: { value: map }, tTip: { value: this.tTip }, tWat: { value: this.tWat }, tH: { value: this.tH } };
     this.mat = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), { key: 'terrain', wrap: .12, uniforms: this.u, vertPars: 'varying vec3 vWPos;\n', vertProj: 'vec4 wPos = modelMatrix * vec4(transformed, 1.); vWPos = wPos.xyz; vec4 mvPosition = viewMatrix * wPos; gl_Position = projectionMatrix * mvPosition;', fragPars: TPARS, fragColor: '', fragNormal: FRAG + NORM, fragOut: OUT });
+    this.syncQ = () => { this.mat.defines = G.gfx.q.shaderLite ? { LITE_SHADER: '' } : {}; this.mat.needsUpdate = true; }; this.syncQ(); this.off = G.bus.on('quality', this.syncQ);
     this.group = new THREE.Group(); level.group.add(this.group); this.chunks();
   }
   tex(data, n, o = {}) { const t = new THREE.DataTexture(data, n, n, o.format ?? THREE.RGBAFormat, o.type ?? THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; if (o.srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
@@ -67,5 +79,5 @@ export class Terrain {
   cut(x, z, hx, hz, yaw, on) { const L = this.level, n = L.n, d = this.mix, c = Math.cos(yaw), s = Math.sin(yaw), mA = Math.abs(c * s) * .65 + .05, R = Math.hypot(hx, hz) + mA + .1, i0 = Math.max(0, Math.floor(x - R - L.x0)), i1 = Math.min(n - 1, Math.ceil(x + R - L.x0)), j0 = Math.max(0, Math.floor(z - R - L.z0)), j1 = Math.min(n - 1, Math.ceil(z + R - L.z0)); let m = 0;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = i + L.x0 - x, dz = j + L.z0 - z, a = dx * c - dz * s, b = dx * s + dz * c; if (Math.abs(a) > hx + mA || Math.abs(b) > hz + mA) continue; const k = j * n + i; this.cutN[k] = on ? Math.min(255, this.cutN[k] + 1) : Math.max(0, this.cutN[k] - 1); d[k * 4 + 2] = this.cutN[k] ? 0 : this.den[k]; m++; } if (m) this.dirty = true; return m; }
   update() { if (this.dirty) { this.dirty = false; this.tMix.needsUpdate = true; } }
-  dispose() { this.group.traverse((o) => o.geometry?.dispose()); this.mat.dispose(); for (const t of [this.tCol, this.tMix, this.tCliff, this.tPath, this.tTip, this.tWat, this.tH]) t.dispose(); this.group.removeFromParent(); }
+  dispose() { this.off?.(); this.group.traverse((o) => o.geometry?.dispose()); this.mat.dispose(); for (const t of [this.tCol, this.tMix, this.tCliff, this.tPath, this.tTip, this.tWat, this.tH]) t.dispose(); this.group.removeFromParent(); }
 }

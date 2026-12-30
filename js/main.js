@@ -92,7 +92,7 @@ G.quitToTitle = () => { if (['play', 'dead', 'win'].includes(G.state)) { if (G.s
 
 function step(dt) { G.dt = dt; G.now += dt; for (const s of G.systems) if (s.update) guard(s, 'update', dt); }
 const mobile = matchMedia('(pointer:coarse)').matches;
-G.fpsLimit = () => { const v = G.settings?.fpsCap ?? 'auto'; if (v === 'auto') return mobile ? 60 : 0; const n = +v; return n > 0 ? n : 0; };
+G.fpsLimit = () => { const v = G.settings?.fpsCap ?? 'auto'; const base = v === 'auto' ? (mobile ? 60 : 0) : (+v > 0 ? +v : 0); if (mobile && (G.paused || G.state === 'title')) return Math.min(base || 24, 24); return base; };
 let last = 0, acc = 0, nf = 0; G.fps = 60; G.jsMs = 0;
 function frame(ts) {
   requestAnimationFrame(frame);

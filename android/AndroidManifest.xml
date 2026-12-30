@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Vỏ Android của Tàn Lửa: một màn hình WebView mở trang game. Số phiên bản và SDK do build.sh điền. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.tanlua.app">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.tanlua.d3d">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Chỉ dùng khi bấm "Cập nhật" trong game: tự tải bản APK mới rồi mở hộp cài đặt của Android (vẫn phải người dùng bấm Cài đặt, không tự cài). -->
@@ -18,7 +18,7 @@
             </intent-filter>
         </activity>
         <!-- Cho phép mở file APK vừa tải (trong bộ nhớ riêng của app) bằng content:// thay vì file://, Android 7+ bắt buộc. Tự viết (dự án không có Gradle/AndroidX). -->
-        <provider android:name=".ApkFileProvider" android:authorities="vn.tanlua.app.fileprovider"
+        <provider android:name=".ApkFileProvider" android:authorities="vn.tanlua.d3d.fileprovider"
             android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

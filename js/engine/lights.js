@@ -37,7 +37,7 @@ const lights = G.register({
     const skip = G.gfx.q.shadowSkip ?? 0;
     if (!skip || ++this.shF > skip) {
       this.shF = 0;
-      const d = G.cam.dist * .82 + 5, sc = this.sun.shadow.camera; if (Math.abs(sc.right - d) > .5) { sc.left = -d; sc.right = d; sc.top = d; sc.bottom = -d; sc.updateProjectionMatrix(); }
+      const d = Math.max(18, G.cam.dist * .82 + 5), sc = this.sun.shadow.camera; if (Math.abs(sc.right - d) > .5) { sc.left = -d; sc.right = d; sc.top = d; sc.bottom = -d; sc.updateProjectionMatrix(); }
       const tx = 2 * d / G.gfx.q.shadow * 4; this.sun.target.position.set(Math.round(f.x / tx) * tx, f.y, Math.round((f.z - 3) / tx) * tx); this.sun.position.copy(this.sun.target.position).addScaledVector(G.mat.u.uSunW.value, 60); this.sun.target.updateMatrixWorld();
       if (skip) G.gfx.renderer.shadowMap.needsUpdate = true;
     }

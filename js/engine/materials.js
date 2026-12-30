@@ -24,11 +24,24 @@ vec3 windAt(vec3 w, float ph){
   float a = uWind.z * (g * 1.5 - .25) + .10;
   return vec3(uWind.x * a, 0., uWind.y * a) * (.72 + .28 * s) + vec3(s * .05, sin(uTime * 2.1 + w.x + ph * 4.) * .035, cos(uTime * 1.7 + w.z + ph * 9.) * .05) * (.5 + uWind.z);
 }
-float cloudSh(vec3 w){ return 1. - uCloud * smoothstep(.40, .62, texture2D(tNoise, w.xz * .0042 + uWind.xy * uTime * .0035).r * .7 + texture2D(tNoise, w.xz * .011 + uTime * .004).g * .3); }
+float cloudSh(vec3 w){
+#ifdef LITE_SHADER
+  return 1. - uCloud * smoothstep(.40, .62, texture2D(tNoise, w.xz * .0045 + uWind.xy * uTime * .0035).r);
+#else
+  return 1. - uCloud * smoothstep(.40, .62, texture2D(tNoise, w.xz * .0042 + uWind.xy * uTime * .0035).r * .7 + texture2D(tNoise, w.xz * .011 + uTime * .004).g * .3);
+#endif
+}
 vec3 fogApply(vec3 c, vec3 w){
   float d = max(0., distance(w.xz, uFocus.xz) - uFogP.z), f = 1. - exp(-pow(d * uFogP.x, 1.5));
-  float n = texture2D(tNoise, w.xz * .011 + vec2(uTime * .0045, uTime * .003)).r, m = texture2D(tNoise, w.xz * .031 - vec2(uTime * .006, 0.)).g;
-  f += uFogH * smoothstep(.25, .85, n * .65 + m * .35) * exp(-max(0., w.y - uFogP.w) * uFogP.y);
+  if (uFogH > .005) {
+#ifdef LITE_SHADER
+    float n = texture2D(tNoise, w.xz * .012 + vec2(uTime * .0045, uTime * .003)).r;
+    f += uFogH * smoothstep(.25, .85, n) * exp(-max(0., w.y - uFogP.w) * uFogP.y);
+#else
+    float n = texture2D(tNoise, w.xz * .011 + vec2(uTime * .0045, uTime * .003)).r, m = texture2D(tNoise, w.xz * .031 - vec2(uTime * .006, 0.)).g;
+    f += uFogH * smoothstep(.25, .85, n * .65 + m * .35) * exp(-max(0., w.y - uFogP.w) * uFogP.y);
+#endif
+  }
   return mix(c, uFogCol, clamp(f, 0., .96));
 }
 `;
@@ -78,6 +91,9 @@ wPos = modelMatrix * wPos; org = modelMatrix * org;
 float ph = iData.x; vec3 sway = windAt(org.xyz, ph) * aux.x * aux.x; sway.y -= dot(sway.xz, sway.xz) * .25;
 float sh = iData.z; sway += vec3(sin(uTime * 46. + ph * 20.), 0., cos(uTime * 41.)) * sh * .11 * (.25 + aux.x + max(0., wPos.y - org.y) * .12);
 wPos.xyz += sway;
+#ifndef DISSOLVE
+if (iData.w > .001) wPos.xyz = mix(wPos.xyz, org.xyz, smoothstep(0., 1., iData.w));
+#endif
 #endif
 #ifdef ATLAS
 vAuv = auv;
@@ -95,16 +111,23 @@ uniform sampler2D tAtlas; varying vec2 vAuv;
 #endif
 `;
 const FRAG_COLOR = /* glsl */`
-vec3 bc = vCol; float snowK = vFx.y, dis = vFx.w;
+vec3 bc = vCol; float snowK = vFx.y;
 #ifdef ATLAS
 bc *= texture2D(tAtlas, vAuv).rgb;
 #endif
 { float lum = dot(bc, vec3(.3, .59, .11)); if (vAux.z > .01 && vTintC.r + vTintC.g + vTintC.b > .001) { vec3 tc = vTintC * (.55 + lum * 2.4); bc = mix(bc, tc, vAux.z); } }
 #ifdef CHAR
-bc *= uBright; bc = mix(bc, uTintC.rgb * (.35 + dot(bc, vec3(.3, .59, .11)) * 1.5), uTintC.a); dis = uDissolve;
+bc *= uBright; bc = mix(bc, uTintC.rgb * (.35 + dot(bc, vec3(.3, .59, .11)) * 1.5), uTintC.a);
+#endif
+#ifdef DISSOLVE
+#ifdef CHAR
+float dis = uDissolve;
+#else
+float dis = vFx.w;
 #endif
 float dn = 0.;
 if (dis > .001) { vec3 q = vWPos * 2.3; dn = texture2D(tNoise, q.xy * .21 + q.z * .13).g * .6 + texture2D(tNoise, q.zy * .33).b * .4; dn = smoothstep(.18, .82, dn); if (dn < dis) discard; }
+#endif
 diffuseColor.rgb = bc;
 `;
 const FRAG_SNOW = /* glsl */`
@@ -120,7 +143,9 @@ const FRAG_OUT = /* glsl */`
   float gl = vAux.w; vec3 gc = mix(diffuseColor.rgb, uGlowC, step(.001, uGlowC.r + uGlowC.g + uGlowC.b) * .75); outgoingLight += gc * gl * uGlowI * (3.2 + .7 * sin(uTime * 2.6 + vFx.x * 40. + vWPos.x));
   if (uWet > .02) { vec3 h = normalize(vd + uSunW); outgoingLight += uSunC * pow(saturate(dot(wN, h)), 42.) * uWet * .35 + uRim * uWet * fres * fres * .6; }
   if (vHi > .01) outgoingLight += vec3(1., .78, .42) * (.10 + pow(fres, 1.6) * 1.1) * vHi * (.8 + .2 * sin(uTime * 6.));
+#ifdef DISSOLVE
   if (dis > .001) { float e = 1. - smoothstep(dis, dis + .10, dn); outgoingLight += vec3(1., .42, .10) * e * 5.; }
+#endif
 #ifdef CHAR
   if (uLook > .5 && uLook < 1.5) { float sm = texture2D(tNoise, vec2(vWPos.x + vWPos.z, vWPos.y * .8 - uTime * .5) * .23).g; outgoingLight = vec3(.012, .010, .022) + vec3(.38, .22, .85) * pow(fres, 2.2) * (.55 + sm) * 1.15 + gc * gl * 5.; }
   else if (uLook > 1.5 && uLook < 2.5) outgoingLight = mix(outgoingLight, vec3(.45, .72, .95) * (.25 + dot(outgoingLight, vec3(.45))), .6) + vec3(.35, .65, 1.) * pow(fres, 2.) * .9;
@@ -147,17 +172,27 @@ const singleU = () => ({ uITint: { value: V3() }, uIData: { value: V4() }, uGlow
 const LOOKS = { shadow: 1, frost: 2, ember: 3, elite: 4 };
 const mat = {
   u: U, LOOKS,
+  singles: new Set(),
+  _defs(wantOcc, dissolve) { const d = {}; if (wantOcc && G.settings?.occlude !== false) d.OCCLUDE = ''; if (G.gfx?.q?.shaderLite) d.LITE_SHADER = ''; if (dissolve) d.DISSOLVE = ''; return d; },
+  syncDefines() {
+    if (this.prop) { this.prop.defines = this._defs(true, false); this.prop.needsUpdate = true; }
+    for (const m of this.singles) { m.defines = this._defs(m.userData.wantOcc, m.userData.dissolve); m.needsUpdate = true; }
+    const lite = !!G.gfx?.q?.shaderLite;
+    for (const m of this.charPool.values()) { const has = 'LITE_SHADER' in (m.defines ?? {}); if (has !== lite) { if (lite) m.defines.LITE_SHADER = ''; else delete m.defines.LITE_SHADER; m.needsUpdate = true; } }
+  },
   setup() {
     U.tNoise.value = noiseTexture();
-    this.propU = singleU(); this.prop = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), { key: 'prop', uniforms: this.propU }); this.prop.defines = { OCCLUDE: '' };
+    this.propU = singleU(); this.prop = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), { key: 'prop', uniforms: this.propU }); this.prop.defines = this._defs(true, false);
     this.ghostOk = this.ghost(0x7dff9a); this.ghostBad = this.ghost(0xff6a5a);
+    G.bus.on('quality', () => this.syncDefines());
+    G.bus.on('settings', ({ k }) => { if (k === 'occlude') this.syncDefines(); });
   },
   /** Bản riêng cho một vật: tint, glow (màu), glowI, snow, ghost, occlude */
-  single(o = {}) { const u = singleU(); if (o.tint != null) { const c = new THREE.Color(o.tint); u.uITint.value.set(c.r, c.g, c.b); } if (o.glow != null) u.uGlowC.value.set(o.glow); u.uGlowI.value = o.glowI ?? 1; u.uIData.value.set(o.phase ?? Math.random(), o.snow ?? 0, 0, o.dissolve ?? 0); const m = patch(new THREE.MeshLambertMaterial({ color: 0xffffff, side: o.double ? THREE.DoubleSide : THREE.FrontSide }), { key: 'prop1', uniforms: u }); if (o.occlude !== false) m.defines = { OCCLUDE: '' }; m.userData.u = u; return m; },
+  single(o = {}) { const u = singleU(); if (o.tint != null) { const c = new THREE.Color(o.tint); u.uITint.value.set(c.r, c.g, c.b); } if (o.glow != null) u.uGlowC.value.set(o.glow); u.uGlowI.value = o.glowI ?? 1; u.uIData.value.set(o.phase ?? Math.random(), o.snow ?? 0, 0, o.dissolve ?? 0); const m = patch(new THREE.MeshLambertMaterial({ color: 0xffffff, side: o.double ? THREE.DoubleSide : THREE.FrontSide }), { key: 'prop1', uniforms: u }); m.userData.u = u; m.userData.wantOcc = o.occlude !== false; m.userData.dissolve = !!o.dissolve; m.defines = this._defs(m.userData.wantOcc, m.userData.dissolve); this.singles.add(m); const d = m.dispose.bind(m); m.dispose = () => { this.singles.delete(m); d(); }; return m; },
   ghost(col) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: U.uTime, c: { value: new THREE.Color(col) } }, vertexShader: 'varying vec3 n,w;void main(){n=normalize(mat3(modelMatrix)*normal);vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float uTime;varying vec3 n,w;void main(){vec3 v=normalize(cameraPosition-w);float f=pow(1.-abs(dot(n,v)),1.5);float s=.5+.5*sin(w.y*26.-uTime*5.);gl_FragColor=vec4(c*(.55+f*1.3),.34+f*.5+s*.08);}' }); return m; },
   char(o = {}) {
     const u = { ...singleU(), uFlash: { value: V4(1, 1, 1, 0) }, uTintC: { value: V4(1, 1, 1, 0) }, uEmit: { value: V4(0, 0, 0, 0) }, uDissolve: { value: 0 }, uLook: { value: 0 }, uFade: { value: 1 }, uBright: { value: o.bright ?? 1 } };
-    const m = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), { key: o.atlas ? 'charA' : 'char', uniforms: u, wrap: .3 }); m.defines = o.atlas ? { CHAR: '', ATLAS: '' } : { CHAR: '' }; if (o.atlas) u.tAtlas = { value: o.atlas }; m.userData.u = u; return m;
+    const m = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), { key: o.atlas ? 'charA' : 'char', uniforms: u, wrap: .3 }); const d = o.atlas ? { CHAR: '', ATLAS: '' } : { CHAR: '' }; if (G.gfx?.q?.shaderLite) d.LITE_SHADER = ''; m.defines = d; if (o.atlas) u.tAtlas = { value: o.atlas }; m.userData.u = u; return m;
   },
   /** Bản DÙNG CHUNG cho nhân vật chưa có hiệu ứng riêng (flash/tint/glow/dissolve/look) — giảm số vật liệu khi có nhiều nhân vật giống nhau. Không được sửa trực tiếp uniform của bản này. */
   charPool: new Map(),

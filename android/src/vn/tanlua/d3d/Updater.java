@@ -1,4 +1,4 @@
-package vn.tanlua.app;
+package vn.tanlua.d3d;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -105,7 +105,7 @@ public class Updater {
 
     private void install() {
         try {
-            Uri uri = Uri.parse("content://vn.tanlua.app.fileprovider/" + apkFile(act).getName());
+            Uri uri = Uri.parse("content://" + act.getPackageName() + ".fileprovider/" + apkFile(act).getName());
             Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             act.startActivity(i);

@@ -1,4 +1,4 @@
-package vn.tanlua.app;
+package vn.tanlua.d3d;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
 
     private static final String OFFLINE = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
         + "<body style='margin:0;height:100vh;display:grid;place-items:center;background:#101a17;color:#f4ecd8;font:600 17px sans-serif;text-align:center'>"
-        + "<div style='padding:24px'><h1 style='color:#ffb347;font-size:34px;margin:0 0 12px'>Tàn Lửa</h1>"
+        + "<div style='padding:24px'><h1 style='color:#ffb347;font-size:34px;margin:0 0 12px'>Tàn Lửa 3D</h1>"
         + "<p>Chưa tải được game. Lần đầu mở cần có mạng (Wi-Fi hoặc 4G).</p>"
         + "<p><a href='tanlua:retry' style='display:inline-block;margin-top:12px;padding:14px 26px;border-radius:12px;background:#ff9a3d;color:#2a1306;text-decoration:none;font-weight:800'>Thử lại</a></p></div>";
 }

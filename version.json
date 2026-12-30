@@ -1,12 +1,12 @@
 {
   "versionCode": 0,
-  "versionName": "1.0.0",
-  "apkUrl": "https://github.com/DuongNguyen0905/tan-lua/releases/download/apk/tan-lua.apk",
+  "versionName": "2.0.0",
+  "apkUrl": "https://github.com/Thuylinh2812/tan-lua/releases/download/apk/tan-lua-3d.apk",
   "notes": [
-    "Thêm nút nhảy (độ cao thay đổi theo 0/1/2 món đang cầm).",
-    "Mở rộng Tháp Thử Thách 12 tầng & Boss Chúa Tể Đỉnh Tháp.",
-    "Thêm Cổng Dịch Chuyển trên đảo, độ bền vũ khí/giáp & sửa đồ ở Lò Rèn.",
-    "Bổ sung tương tác Làng Bỏ Hoang, Xác Tàu, Tàn Tích, Quan tài & Ngai vàng hầm ngục.",
-    "Tối ưu nhiệt độ máy, khoá FPS & lưu an toàn khi ẩn ứng dụng Android."
+    "Bản riêng Tàn Lửa 3D (gói vn.tanlua.d3d) — cài song song không đè bản gốc.",
+    "Thêm 4 chế độ góc nhìn (Trên cao, Nghiêng 3D, Sau lưng, Thứ nhất) & xoay tự do 360° bằng kéo 1 ngón.",
+    "Bổ sung vòm trời chuyển sắc ngày/đêm siêu nhẹ và chống tụt camera xuyên đất.",
+    "Tối ưu giảm nóng máy điện thoại: giữ HDR nhưng nhẹ Bloom hơn, thêm mốc 45 FPS & tự hạ FPS khi mở menu.",
+    "Thêm công tắc bật/tắt Làm mờ vật che nhân vật (Early-Z), tối ưu shader Địa hình, Cỏ, khung xương xa & âm thanh."
   ]
 }

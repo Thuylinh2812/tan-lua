@@ -1,4 +1,4 @@
-package vn.tanlua.app;
+package vn.tanlua.d3d;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

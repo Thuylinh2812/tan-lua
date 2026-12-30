@@ -1,5 +1,5 @@
 # Mỗi lần đẩy lên nhánh main:
-#  1. Đóng gói ứng dụng Android, đưa lên trang Releases (link tải cố định .../releases/download/apk/tan-lua.apk).
+#  1. Đóng gói ứng dụng Android, đưa lên trang Releases (link tải cố định .../releases/download/apk/tan-lua-3d.apk).
 #  2. Nếu kho có bí mật FIREBASE_CONFIG: dựng trang game kèm cấu hình tài khoản và đưa lên GitHub Pages
 #     (cần chọn Settings → Pages → Source: GitHub Actions).
 name: Dựng game
@@ -30,8 +30,8 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_B64" ]; then
             mkdir -p android/build
-            printf '%s' "$ANDROID_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > android/build/tanlua.keystore
-            if ! keytool -list -keystore android/build/tanlua.keystore -storepass android >/dev/null 2>&1; then
+            printf '%s' "$ANDROID_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > android/build/tanlua-3d.keystore
+            if ! keytool -list -keystore android/build/tanlua-3d.keystore -storepass android >/dev/null 2>&1; then
               echo "::error::Secret ANDROID_KEYSTORE_B64 không giải mã được thành file keystore hợp lệ (kiểm tra lại chuỗi base64 và mật khẩu mặc định android)."
               exit 1
             fi
@@ -46,22 +46,23 @@ jobs:
         id: ks
         uses: actions/cache@v4
         with:
-          path: android/build/tanlua.keystore
-          key: tanlua-keystore-v1
+          path: android/build/tanlua-3d.keystore
+          key: tanlua-3d-keystore-v1
       - name: Dừng nếu mất khoá ký
         if: steps.sec.outputs.ok != 'true' && steps.ks.outputs.cache-hit != 'true' && github.event.inputs.new_key != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view apk >/dev/null 2>&1; then
-            echo "::error::Không thấy khoá ký trong bộ nhớ đệm (tanlua-keystore-v1). Dựng tiếp sẽ ra APK ký bằng khoá mới, ai đang cài bản cũ sẽ phải gỡ ra cài lại thay vì cài đè. Chạy tay workflow này với new_key=true nếu chấp nhận điều đó, hoặc cài secret ANDROID_KEYSTORE_B64."
+            echo "::error::Không thấy khoá ký trong bộ nhớ đệm (tanlua-3d-keystore-v1). Dựng tiếp sẽ ra APK ký bằng khoá mới, ai đang cài bản cũ sẽ phải gỡ ra cài lại thay vì cài đè. Chạy tay workflow này với new_key=true nếu chấp nhận điều đó, hoặc cài secret ANDROID_KEYSTORE_B64."
             exit 1
           fi
       - name: Đóng gói APK
         run: |
           export GAME_URL="https://$(echo '${{ github.repository_owner }}' | tr 'A-Z' 'a-z').github.io/${{ github.event.repository.name }}/"
-          export APK_URL="https://github.com/${{ github.repository }}/releases/download/apk/tan-lua.apk"
+          export APK_URL="https://github.com/${{ github.repository }}/releases/download/apk/tan-lua-3d.apk"
           export VERSION_CODE=${{ github.run_number }}
+          export VERSION_NAME="2.0.${{ github.run_number }}"
           bash android/build.sh
       - name: Tạo version.json đồng bộ bản APK
         env:
@@ -74,8 +75,8 @@ jobs:
             const vc = Number(process.env.VC) || 1;
             const out = {
               versionCode: vc,
-              versionName: `1.0.${vc}`,
-              apkUrl: `https://github.com/${process.env.REPO}/releases/download/apk/tan-lua.apk`,
+              versionName: `2.0.${vc}`,
+              apkUrl: `https://github.com/${process.env.REPO}/releases/download/apk/tan-lua-3d.apk`,
               notes: Array.isArray(base.notes) ? base.notes : [],
               updatedAt: new Date().toISOString(),
             };
@@ -85,11 +86,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk >/dev/null 2>&1 || gh release create apk --title "Tàn Lửa cho Android" --latest \
-            --notes "Mở link này trên điện thoại Android để tải và cài: https://github.com/${{ github.repository }}/releases/download/apk/tan-lua.apk — bản mới nhất luôn ở cùng link. Lần đầu cài, điện thoại sẽ hỏi cho phép cài ứng dụng từ trình duyệt: chọn Cho phép."
-          gh release upload apk android/build/tan-lua.apk android/build/version.json --clobber
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "Tàn Lửa 3D cho Android" --latest \
+            --notes "Mở link này trên điện thoại Android để tải và cài: https://github.com/${{ github.repository }}/releases/download/apk/tan-lua-3d.apk — bản mới nhất luôn ở cùng link. Cài song song được với bản gốc Tàn Lửa."
+          gh release upload apk android/build/tan-lua-3d.apk android/build/version.json --clobber
           echo "### APK đã sẵn sàng" >> "$GITHUB_STEP_SUMMARY"
-          echo "https://github.com/${{ github.repository }}/releases/download/apk/tan-lua.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${{ github.repository }}/releases/download/apk/tan-lua-3d.apk" >> "$GITHUB_STEP_SUMMARY"
   pages:
     name: Trang game có tài khoản
     needs: apk
@@ -117,8 +118,8 @@ jobs:
             const vc = Number(process.env.VC) || 1;
             const out = {
               versionCode: vc,
-              versionName: `1.0.${vc}`,
-              apkUrl: `https://github.com/${process.env.REPO}/releases/download/apk/tan-lua.apk`,
+              versionName: `2.0.${vc}`,
+              apkUrl: `https://github.com/${process.env.REPO}/releases/download/apk/tan-lua-3d.apk`,
               notes: Array.isArray(base.notes) ? base.notes : [],
               updatedAt: new Date().toISOString(),
             };

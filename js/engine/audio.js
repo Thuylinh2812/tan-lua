@@ -11,7 +11,7 @@ const au = G.register({
   id: 'audio', ctx: null, buf: new Map(), last: new Map(), loops: new Set(), beds: {}, mute: new URLSearchParams(location.search).has('mute'), q: null, moodF: null,
   init() { G.bus.on('settings', ({ k }) => { if (['master', 'music', 'sfx'].includes(k)) this.setVol(); }); const go = () => { this.unlock(); if (this.ctx?.state === 'running') for (const e of EV) removeEventListener(e, go, true); }; const EV = ['pointerdown', 'keydown', 'touchend']; for (const e of EV) addEventListener(e, go, true); this.wire(); document.addEventListener('visibilitychange', () => { if (this.ctx) document.hidden ? this.ctx.suspend() : this.ctx.resume(); }); },
   unlock() {
-    if (this.mute) return; if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } const A = window.AudioContext ?? window.webkitAudioContext; if (!A) return; const c = this.ctx = new A({ latencyHint: 'interactive' }), cp = this.out = c.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 3.4; cp.attack.value = .004; cp.release.value = .2; cp.connect(c.destination);
+    if (this.mute) return; if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } const A = window.AudioContext ?? window.webkitAudioContext; if (!A) return; const c = this.ctx = new A({ latencyHint: matchMedia('(pointer:coarse)').matches ? 'playback' : 'interactive' }), cp = this.out = c.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 3.4; cp.attack.value = .004; cp.release.value = .2; cp.connect(c.destination);
     this.gM = c.createGain(); this.gM.connect(cp); this.gS = c.createGain(); this.gS.connect(this.gM); this.gU = c.createGain(); this.gU.connect(this.gM); this.gB = c.createGain(); this.gB.connect(this.gM); this.setVol(); this.mu = new Music(c, this.gU, SR); this.q = [...FIRST.map((n) => [n, 0]), ...Object.keys(LOOPS).map((n) => [n, 0, true]), ...Object.keys(SFX).filter((n) => !FIRST.includes(n)).map((n) => [n, 0])]; c.resume();
   },
   setVol() { if (!this.ctx) return; const s = G.settings; this.gM.gain.value = s.master ** 1.6; this.gS.gain.value = s.sfx ** 1.4 * 1.5; this.gB.gain.value = s.sfx ** 1.4 * 1.15; this.gU.gain.value = s.music ** 1.4 * .9; },
@@ -45,7 +45,7 @@ const au = G.register({
     if (W?.kind === 'dungeon' && p) { this.revOn(); this.revTune(W, p); } else if (this.rev) this.revOff();
     for (const l of G.lights?.list ?? []) if ((l.kind === 'fire' || l.kind === 'hearth') && l.on !== false) { const d = Math.hypot(l.x - p.x, l.z - p.z); B.fire = Math.max(B.fire, clamp(1 - d / 10)); }
     for (const h of this.loops) { if (h.dead) { this.loops.delete(h); continue; } const d = h.x == null ? 0 : Math.hypot(h.x - p.x, h.z - p.z); B[h.name] = Math.max(B[h.name] ?? 0, h.v * clamp(1 - d / h.r)); } for (const k in B) this.bed(k, G.state === 'title' && k === 'fire' ? .7 : B[k]);
-    for (const k in this.beds) { const q = this.beds[k]; q.v = damp(q.v, (q.t ?? 0) * (G.paused ? .4 : 1), 2.2, .25); q.g.gain.setTargetAtTime(q.v, c.currentTime, .15); }
+    for (const k in this.beds) { const q = this.beds[k], tgt = (q.t ?? 0) * (G.paused ? .4 : 1); q.v = damp(q.v, tgt, 2.2, .25); if (tgt < .004 && q.v < .004) { try { q.s.stop(); } catch {} q.s.disconnect(); q.g.disconnect(); delete this.beds[k]; continue; } q.g.gain.setTargetAtTime(q.v, c.currentTime, .15); }
   },
   end() { this.loops.clear(); this.moodF = null; this.revOff(); },
 });
